@@ -1,0 +1,2304 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工作專案甘特圖｜SMT & Mall 專案排程管理</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-alt: #fafbfd;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --text: #1f2937;
+      --text-muted: #6b7280;
+      --primary: #ee4d2d;
+      --primary-light: #fff1ee;
+      --blue: #2563eb;
+      --blue-light: #eff6ff;
+      --teal: #0d9488;
+      --teal-light: #f0fdfa;
+      --amber: #d97706;
+      --amber-light: #fffbeb;
+      --green: #16a34a;
+      --green-light: #f0fdf4;
+      --weekend: #f8fafc;
+      --today: #ef4444;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+      --radius: 12px;
+      --left-width: 340px;
+      --row-height: 48px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    body.is-dragging-move {
+      user-select: none;
+      cursor: grabbing !important;
+    }
+
+    body.is-dragging-move * {
+      cursor: grabbing !important;
+    }
+
+    body.is-dragging-resize {
+      user-select: none;
+      cursor: ew-resize !important;
+    }
+
+    body.is-dragging-resize * {
+      cursor: ew-resize !important;
+    }
+
+    .app {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .title-group h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .title-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid #ffd5cc;
+    }
+
+    .drag-badge-hint {
+      font-size: 11px;
+      font-weight: 600;
+      color: #0f766e;
+      background: #f0fdfa;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid #99f6e4;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f9fafb;
+      border-color: #9ca3af;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #d93f20;
+      border-color: #d93f20;
+    }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+      color: var(--text-muted);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: #eceef3;
+      color: var(--text);
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Toolbar */
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .chip.active {
+      background: #1f2937;
+      border-color: #1f2937;
+      color: #fff;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .search-input, .select-input {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      font-size: 13px;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+    }
+
+    .search-input:focus, .select-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(238, 77, 45, 0.12);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .segmented button.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Gantt Container */
+    .gantt-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .gantt-scroll {
+      overflow-x: auto;
+      position: relative;
+      max-height: calc(100vh - 290px);
+      overflow-y: auto;
+    }
+
+    .gantt-table {
+      position: relative;
+      min-width: 100%;
+      width: max-content;
+    }
+
+    /* Sticky Timeline Header */
+    .gantt-header {
+      display: flex;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .gantt-header-left {
+      width: var(--left-width);
+      min-width: var(--left-width);
+      position: sticky;
+      left: 0;
+      z-index: 35;
+      background: #f8fafc;
+      border-right: 1px solid var(--border-strong);
+      padding: 10px 16px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .gantt-header-right {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .month-row {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      height: 28px;
+    }
+
+    .month-cell {
+      display: flex;
+      align-items: center;
+      padding-left: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      border-right: 1px solid var(--border);
+      background: #f1f5f9;
+      white-space: nowrap;
+    }
+
+    .day-row {
+      display: flex;
+      height: 30px;
+    }
+
+    .day-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      border-right: 1px solid #eef0f4;
+      user-select: none;
+      line-height: 1.15;
+    }
+
+    .day-cell.weekend {
+      background: #f1f5f9;
+      color: #94a3b8;
+    }
+
+    .day-cell.today-head {
+      background: #fef2f2;
+      color: var(--today);
+      font-weight: 700;
+    }
+
+    /* Group Header Row */
+    .group-row {
+      display: flex;
+      background: #f9fafb;
+      border-bottom: 1px solid var(--border);
+      height: 36px;
+    }
+
+    .group-left {
+      width: var(--left-width);
+      min-width: var(--left-width);
+      position: sticky;
+      left: 0;
+      z-index: 20;
+      background: #f9fafb;
+      border-right: 1px solid var(--border-strong);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .group-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .group-count {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: #e5e7eb;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .group-right {
+      position: relative;
+      flex: 1;
+      background: #f9fafb;
+    }
+
+    /* Task Row */
+    .task-row {
+      display: flex;
+      height: var(--row-height);
+      border-bottom: 1px solid #f1f5f9;
+      background: var(--surface);
+      transition: background 0.12s ease;
+    }
+
+    .task-row:hover {
+      background: #fcfcfd;
+    }
+
+    .task-row:hover .task-left {
+      background: #f9fafb;
+    }
+
+    .task-left {
+      width: var(--left-width);
+      min-width: var(--left-width);
+      position: sticky;
+      left: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-right: 1px solid var(--border-strong);
+      padding: 6px 14px 6px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .task-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .task-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .task-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 1px;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .status-done { background: var(--green-light); color: var(--green); }
+    .status-doing { background: var(--primary-light); color: var(--primary); }
+    .status-todo { background: #f3f4f6; color: #4b5563; }
+    .status-milestone { background: var(--amber-light); color: var(--amber); }
+
+    .task-right {
+      position: relative;
+      flex: 1;
+    }
+
+    .grid-bg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      pointer-events: none;
+    }
+
+    .grid-col {
+      border-right: 1px solid #f1f5f9;
+      height: 100%;
+    }
+
+    .grid-col.weekend {
+      background: var(--weekend);
+    }
+
+    /* Today vertical line */
+    .today-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--today);
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    /* Draggable Bar */
+    .bar {
+      position: absolute;
+      top: 9px;
+      height: 30px;
+      border-radius: 7px;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      padding: 0 11px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      overflow: hidden;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+      z-index: 10;
+      user-select: none;
+      transition: box-shadow 0.12s ease, opacity 0.12s ease;
+    }
+
+    .bar:hover {
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.24);
+      z-index: 18;
+    }
+
+    .bar.dragging {
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.34);
+      outline: 2px solid rgba(255, 255, 255, 0.9);
+      outline-offset: -2px;
+      z-index: 25;
+      opacity: 0.95;
+    }
+
+    .bar-progress {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.18);
+      pointer-events: none;
+    }
+
+    .bar-text {
+      position: relative;
+      z-index: 2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      pointer-events: none;
+    }
+
+    /* Resize Handles */
+    .bar-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 8px;
+      cursor: ew-resize;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s ease;
+    }
+
+    .bar-handle::after {
+      content: '';
+      width: 2px;
+      height: 12px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0);
+      transition: background 0.12s ease;
+    }
+
+    .bar:hover .bar-handle::after,
+    .bar.dragging .bar-handle::after {
+      background: rgba(255, 255, 255, 0.78);
+    }
+
+    .bar-handle:hover {
+      background: rgba(0, 0, 0, 0.18);
+    }
+
+    .bar-handle-left {
+      left: 0;
+      border-radius: 7px 0 0 7px;
+    }
+
+    .bar-handle-right {
+      right: 0;
+      border-radius: 0 7px 7px 0;
+    }
+
+    .bar-outside-label {
+      position: absolute;
+      top: 15px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    /* Draggable Milestone Diamond */
+    .milestone-wrap {
+      position: absolute;
+      top: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: grab;
+      z-index: 14;
+      user-select: none;
+    }
+
+    .milestone-wrap.dragging {
+      z-index: 25;
+      filter: drop-shadow(0 6px 12px rgba(217, 119, 6, 0.35));
+    }
+
+    .milestone-diamond {
+      width: 20px;
+      height: 20px;
+      transform: rotate(45deg);
+      border-radius: 3px;
+      background: var(--amber);
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.35);
+      flex-shrink: 0;
+      transition: transform 0.15s ease;
+    }
+
+    .milestone-wrap:hover .milestone-diamond {
+      transform: rotate(45deg) scale(1.12);
+    }
+
+    .milestone-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #92400e;
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      padding: 1px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Floating Drag Date Badge */
+    .drag-badge {
+      position: fixed;
+      z-index: 150;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+      display: none;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      white-space: nowrap;
+    }
+
+    .drag-badge.visible {
+      display: block;
+    }
+
+    .drag-badge .mode-tag {
+      color: #fbbf24;
+      margin-right: 6px;
+      font-size: 11px;
+    }
+
+    /* Legend Footer */
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: #fafbfd;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Tooltip */
+    .tooltip {
+      position: fixed;
+      z-index: 100;
+      background: #111827;
+      color: #f9fafb;
+      padding: 10px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      max-width: 310px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .tooltip.visible {
+      opacity: 1;
+    }
+
+    .tooltip-title {
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .tooltip-row {
+      color: #d1d5db;
+      margin-top: 2px;
+    }
+
+    .tooltip-note {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fde68a;
+      font-size: 11.5px;
+    }
+
+    .tooltip-tip {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #93c5fd;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h2 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .field input, .field select, .field textarea {
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--text);
+      outline: none;
+    }
+
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(238, 77, 45, 0.12);
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: #fafbfd;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-danger {
+      color: #dc2626;
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+
+    .btn-danger:hover {
+      background: #fee2e2;
+      border-color: #f87171;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      z-index: 300;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media print {
+      body { background: #fff; }
+      .actions, .toolbar, .kpi-grid { display: none !important; }
+      .gantt-card { box-shadow: none; border: 1px solid #cbd5e1; }
+      .gantt-scroll { max-height: none; overflow: visible; }
+      .app { padding: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="title-group">
+        <h1>
+          專案排程甘特圖
+          <span class="title-badge">2026/12 – 2027/01</span>
+          <span class="drag-badge-hint">支援滑鼠拖拉調整排程</span>
+        </h1>
+        <p class="subtitle">拖拉時間條中央可整段平移日期、拖拉左右兩側邊緣可伸縮起訖日、點擊可開啟詳細編輯（支援 Ctrl+Z 復原）</p>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btnUndo" disabled title="復原上一步變更 (Ctrl+Z / Cmd+Z)">↶ 復原</button>
+        <button class="btn" id="btnToday">定位今日</button>
+        <button class="btn" id="btnExportPng">匯出 PNG 圖檔</button>
+        <button class="btn" id="btnExportJson">備份 JSON</button>
+        <button class="btn" id="btnImportJson">匯入 JSON</button>
+        <input type="file" id="jsonFileInput" accept=".json" style="display:none" />
+        <button class="btn btn-primary" id="btnAddTask">+ 新增任務</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <section class="toolbar">
+      <div class="filter-group" id="categoryFilters"></div>
+      <div class="filter-group">
+        <select class="select-input" id="statusFilter">
+          <option value="all">所有狀態</option>
+          <option value="doing">進行中</option>
+          <option value="todo">待啟動</option>
+          <option value="done">已完成</option>
+          <option value="milestone">里程碑</option>
+        </select>
+        <input type="text" class="search-input" id="searchInput" placeholder="搜尋任務名稱或備註..." />
+        <div class="segmented" id="zoomControl">
+          <button data-zoom="day" class="active">日檢視</button>
+          <button data-zoom="compact">精簡視圖</button>
+        </div>
+        <button class="btn btn-ghost" id="btnReset" title="還原為預設工作排程">重設預設</button>
+      </div>
+    </section>
+
+    <section class="gantt-card">
+      <div class="gantt-scroll" id="ganttScroll">
+        <div class="gantt-table" id="ganttTable"></div>
+      </div>
+      <div class="legend-bar">
+        <div class="legend-items">
+          <span class="legend-item"><span class="dot" style="background:#ee4d2d"></span>CCB 蝦幣回饋調整</span>
+          <span class="legend-item"><span class="dot" style="background:#2563eb"></span>FBS / 隔日到好友推薦</span>
+          <span class="legend-item"><span class="dot" style="background:#0d9488"></span>商業分析與 AI 工作流</span>
+          <span class="legend-item"><span class="dot" style="background:#d97706; border-radius:2px; transform:rotate(45deg)"></span>關鍵里程碑</span>
+          <span class="legend-item"><span style="display:inline-block;width:12px;height:2px;background:#ef4444"></span>今日基準線</span>
+        </div>
+        <div>操作提示：拖拉中央＝平移｜拖拉左右邊緣＝改起訖日｜單擊＝編輯細節｜Ctrl+Z＝復原</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Hover Tooltip -->
+  <div class="tooltip" id="tooltip"></div>
+
+  <!-- Live Drag Date Badge -->
+  <div class="drag-badge" id="dragBadge"></div>
+
+  <!-- Add/Edit Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">編輯任務</h2>
+        <button class="btn btn-ghost" id="btnCloseModal" style="padding:4px 8px;">✕</button>
+      </div>
+      <form id="taskForm">
+        <div class="modal-body">
+          <input type="hidden" id="taskId" />
+          <div class="field">
+            <label for="taskName">任務名稱</label>
+            <input type="text" id="taskName" required placeholder="例如：SC / Seller Chat 賣家溝通推播" />
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="taskCategory">所屬專案</label>
+              <select id="taskCategory">
+                <option value="ccb">CCB 蝦幣回饋 12 月調整</option>
+                <option value="fbs">FBS / 隔日到好友推薦獎勵</option>
+                <option value="analysis">商業分析與 AI 工作流優化</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="taskStatus">狀態</label>
+              <select id="taskStatus">
+                <option value="doing">進行中</option>
+                <option value="todo">待啟動</option>
+                <option value="done">已完成</option>
+                <option value="milestone">里程碑（單日）</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="taskStart">開始日期</label>
+              <input type="date" id="taskStart" required />
+            </div>
+            <div class="field">
+              <label for="taskEnd">結束日期</label>
+              <input type="date" id="taskEnd" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="taskOwner">負責 / 協作對象</label>
+              <input type="text" id="taskOwner" placeholder="例如：BD / Legal / Ops" />
+            </div>
+            <div class="field">
+              <label for="taskProgress">完成進度 (%)</label>
+              <input type="number" id="taskProgress" min="0" max="100" step="5" value="0" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="taskNote">細節備註</label>
+            <textarea id="taskNote" rows="3" placeholder="記錄關鍵規則、對接窗口或交付項目..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger" id="btnDeleteTask" style="visibility:hidden">刪除任務</button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn" id="btnCancelModal">取消</button>
+            <button type="submit" class="btn btn-primary">儲存變更</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'shopee_smt_mall_gantt_v1';
+    const TODAY_STR = '2026-12-11';
+
+    const CATEGORIES = {
+      ccb: { id: 'ccb', label: 'CCB 蝦幣回饋 12 月調整', short: 'CCB 蝦幣回饋', color: '#ee4d2d' },
+      fbs: { id: 'fbs', label: 'FBS / 隔日到好友推薦獎勵', short: 'FBS 好友推薦', color: '#2563eb' },
+      analysis: { id: 'analysis', label: '商業分析與 AI 工作流優化', short: '分析與 AI 優化', color: '#0d9488' }
+    };
+
+    const STATUS_MAP = {
+      done: { label: '已完成', cls: 'status-done' },
+      doing: { label: '進行中', cls: 'status-doing' },
+      todo: { label: '待啟動', cls: 'status-todo' },
+      milestone: { label: '里程碑', cls: 'status-milestone' }
+    };
+
+    const DEFAULT_TASKS = [
+      // CCB 蝦幣回饋 12 月調整
+      {
+        id: 't1',
+        category: 'ccb',
+        name: '法務審閱與 12 月方案公告定稿',
+        start: '2026-12-01',
+        end: '2026-12-08',
+        progress: 100,
+        status: 'done',
+        owner: 'BD / Legal',
+        note: '確認僅長期蝦幣回饋方案享大促免手續費調整，對齊賣家中心公告（article/28804）內容。'
+      },
+      {
+        id: 't2',
+        category: 'ccb',
+        name: '12/9 事前準備與條款確認',
+        start: '2026-12-07',
+        end: '2026-12-09',
+        progress: 100,
+        status: 'done',
+        owner: 'BD / Product Ops',
+        note: '確認 PopUp 文案、退出機制流程與對內簡報泳道圖。'
+      },
+      {
+        id: 't3',
+        category: 'ccb',
+        name: 'PopUp 同意視窗 & 每日提前退出機制上線',
+        start: '2026-12-11',
+        end: '2026-12-11',
+        progress: 100,
+        status: 'milestone',
+        owner: 'Product / Ops',
+        note: 'Opt-in consent for opt-out 上線；工作日 17:00 前申請為 D+1 退出，17:00 後為 D+2 退出。'
+      },
+      {
+        id: 't4',
+        category: 'ccb',
+        name: 'SC / Seller Chat / 賣家群組多管道溝通',
+        start: '2026-12-09',
+        end: '2026-12-30',
+        progress: 30,
+        status: 'doing',
+        owner: 'BD / Comms',
+        note: '透過賣家中心、Seller Chat 與賣家群組持續宣導 12 月調整與退出規則。'
+      },
+      {
+        id: 't5',
+        category: 'ccb',
+        name: '每日提前退出名單監控與賣家回饋追蹤',
+        start: '2026-12-11',
+        end: '2026-12-30',
+        progress: 15,
+        status: 'doing',
+        owner: 'BD',
+        note: '每日追蹤 D+1 / D+2 提前退出申請量，即時回應業務與賣家疑問。'
+      },
+      {
+        id: 't6',
+        category: 'ccb',
+        name: '原訂截止日提醒推播',
+        start: '2026-12-22',
+        end: '2026-12-22',
+        progress: 0,
+        status: 'milestone',
+        owner: 'BD / Comms',
+        note: '針對原 12/22 截止節點加強溝通，說明後續延長緩衝安排。'
+      },
+      {
+        id: 't7',
+        category: 'ccb',
+        name: '1 月期程延長作業（+8 天收尾至 12/30）',
+        start: '2026-12-23',
+        end: '2026-12-30',
+        progress: 0,
+        status: 'todo',
+        owner: 'BD / Ops',
+        note: '1 月檔期延長 8 天受理與確認，於 12/30 完成最終名單鎖定。'
+      },
+
+      // FBS / 蝦皮店到店無包裝隔日到 好友推薦獎勵
+      {
+        id: 't8',
+        category: 'fbs',
+        name: '推薦名單整理與業務推廣簡報定稿',
+        start: '2026-12-08',
+        end: '2026-12-12',
+        progress: 85,
+        status: 'doing',
+        owner: 'BD',
+        note: '已將業務負責賣家推薦碼列入「MS [FBS] MS seller 獎勵參與資格」表，並產出精簡版簡報供業務推廣。'
+      },
+      {
+        id: 't9',
+        category: 'fbs',
+        name: '好友推薦報名 & 新賣家有效訂單累積期',
+        start: '2026-12-01',
+        end: '2027-01-10',
+        progress: 30,
+        status: 'doing',
+        owner: 'BD / AM 業務團隊',
+        note: '2026/12/1 前既有賣家推薦新賣家報名，並於 2027/1/10 截止前完成至少 1 筆有效訂單。'
+      },
+      {
+        id: 't10',
+        category: 'fbs',
+        name: '業務團隊推廣進度追蹤與中期提醒',
+        start: '2026-12-14',
+        end: '2027-01-08',
+        progress: 0,
+        status: 'todo',
+        owner: 'BD / Sales',
+        note: '定期更新報名與首單達成率，協助業務針對尚未完成有效訂單的新賣家做最後衝刺。'
+      },
+      {
+        id: 't11',
+        category: 'fbs',
+        name: '推薦資格結算與有效訂單核對',
+        start: '2027-01-11',
+        end: '2027-01-17',
+        progress: 0,
+        status: 'todo',
+        owner: 'BD / Ops / Finance',
+        note: '計算每位推薦人應得減免天數（每成功推薦享 30 天訂單處理費減免，最高 90 天）。'
+      },
+      {
+        id: 't12',
+        category: 'fbs',
+        name: '訂單處理費減免獎勵正式生效',
+        start: '2027-01-18',
+        end: '2027-01-18',
+        progress: 0,
+        status: 'milestone',
+        owner: 'Ops / System',
+        note: '2027/1/18 起正式生效，同步通知達標推薦人。'
+      },
+
+      // 商業分析與 AI 工作流優化
+      {
+        id: 't13',
+        category: 'analysis',
+        name: 'AI 工作流與內部小工具優化建置',
+        start: '2026-12-08',
+        end: '2026-12-24',
+        progress: 50,
+        status: 'doing',
+        owner: 'BD',
+        note: '優化日常作業流程（如批次圖片壓縮工具、甘特圖/泳道圖簡報素材自動化生成）。'
+      },
+      {
+        id: 't14',
+        category: 'analysis',
+        name: 'CCB 留存率 & FBS 導入成效週報分析',
+        start: '2026-12-14',
+        end: '2027-01-15',
+        progress: 0,
+        status: 'todo',
+        owner: 'BD',
+        note: '每週追蹤專案核心 KPI，提供管理層商業專案分析與調整建議。'
+      },
+      {
+        id: 't15',
+        category: 'analysis',
+        name: '12 月專案結案複盤 & 2027 Q1 規劃',
+        start: '2027-01-04',
+        end: '2027-01-22',
+        progress: 0,
+        status: 'todo',
+        owner: 'SMT & Mall Team',
+        note: '彙整年底大檔與推薦獎勵成果，規劃 2027 Q1 賣家成長與 AI 導入方向。'
+      }
+    ];
+
+    // State
+    let tasks = loadTasks();
+    let undoStack = [];
+    let activeCategory = 'all';
+    let activeStatus = 'all';
+    let searchQuery = '';
+    let zoomMode = 'day'; // 'day' (36px/day) | 'compact' (22px/day)
+    let currentTimelineMeta = null;
+    let dragState = null;
+    let suppressClickUntil = 0;
+
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_TASKS));
+    }
+
+    function saveTasks() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch (e) {}
+    }
+
+    function pushUndoSnapshot() {
+      undoStack.push(JSON.parse(JSON.stringify(tasks)));
+      if (undoStack.length > 30) undoStack.shift();
+      updateUndoButton();
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('btnUndo');
+      btn.disabled = undoStack.length === 0;
+    }
+
+    function performUndo() {
+      if (!undoStack.length) return;
+      tasks = undoStack.pop();
+      saveTasks();
+      updateUndoButton();
+      renderKpis();
+      renderGantt(true);
+      showToast('已復原上一步排程變更');
+    }
+
+    // Date helpers (local timezone safe YYYY-MM-DD)
+    function parseDate(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function diffDays(d1, d2) {
+      const utc1 = Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate());
+      const utc2 = Date.UTC(d2.getFullYear(), d2.getMonth(), d2.getDate());
+      return Math.round((utc2 - utc1) / 86400000);
+    }
+
+    function addDays(date, n) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+    }
+
+    function getShortDate(str) {
+      const [, m, d] = str.split('-');
+      return `${Number(m)}/${Number(d)}`;
+    }
+
+    function getDayOfWeekLabel(date) {
+      return ['日', '一', '二', '三', '四', '五', '六'][date.getDay()];
+    }
+
+    function getTimelineRange(list) {
+      let minDate = parseDate('2026-12-01');
+      let maxDate = parseDate('2027-01-25');
+      list.forEach(t => {
+        const s = parseDate(t.start);
+        const e = parseDate(t.end);
+        if (s < minDate) minDate = addDays(s, -3);
+        if (e > maxDate) maxDate = addDays(e, 5);
+      });
+      return { minDate, maxDate, totalDays: diffDays(minDate, maxDate) + 1 };
+    }
+
+    function getFilteredTasks() {
+      return tasks.filter(t => {
+        if (activeCategory !== 'all' && t.category !== activeCategory) return false;
+        if (activeStatus !== 'all' && t.status !== activeStatus) return false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.trim().toLowerCase();
+          const hay = `${t.name} ${t.note || ''} ${t.owner || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderKpis() {
+      const total = tasks.length;
+      const doing = tasks.filter(t => t.status === 'doing').length;
+      const done = tasks.filter(t => t.status === 'done').length;
+      const milestones = tasks.filter(t => t.status === 'milestone');
+      const nextMilestone = milestones
+        .filter(m => m.start >= TODAY_STR)
+        .sort((a, b) => a.start.localeCompare(b.start))[0];
+
+      const avgProgress = total
+        ? Math.round(tasks.reduce((sum, t) => sum + Number(t.progress || 0), 0) / total)
+        : 0;
+
+      const kpiHtml = `
+        <div class="kpi-card">
+          <div class="kpi-label">總排程項目</div>
+          <div class="kpi-value">${total}</div>
+          <div class="kpi-sub">跨 3 大核心專案主軸</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">進行中任務</div>
+          <div class="kpi-value" style="color:var(--primary)">${doing}</div>
+          <div class="kpi-sub">已完成 ${done} 項・整體均進度 ${avgProgress}%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">近期關鍵里程碑</div>
+          <div class="kpi-value" style="font-size:17px; padding-top:4px; color:#b45309;">
+            ${nextMilestone ? `${getShortDate(nextMilestone.start)} ${nextMilestone.name.slice(0, 14)}${nextMilestone.name.length > 14 ? '…' : ''}` : '無待完成里程碑'}
+          </div>
+          <div class="kpi-sub">${nextMilestone ? nextMilestone.owner : '所有里程碑已完成'}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">今日基準日期</div>
+          <div class="kpi-value" style="font-size:20px; padding-top:2px;">${TODAY_STR}</div>
+          <div class="kpi-sub">CCB PopUp &amp; 提前退出上線日</div>
+        </div>
+      `;
+      document.getElementById('kpiGrid').innerHTML = kpiHtml;
+    }
+
+    function renderCategoryFilters() {
+      const container = document.getElementById('categoryFilters');
+      const items = [
+        { id: 'all', label: '全部專案', color: null },
+        ...Object.values(CATEGORIES).map(c => ({ id: c.id, label: c.short, color: c.color }))
+      ];
+      container.innerHTML = items.map(item => `
+        <button class="chip ${activeCategory === item.id ? 'active' : ''}" data-cat="${item.id}">
+          ${item.color ? `<span class="dot" style="background:${item.color}"></span>` : ''}
+          ${item.label}
+        </button>
+      `).join('');
+
+      container.querySelectorAll('.chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.dataset.cat;
+          renderCategoryFilters();
+          renderGantt(true);
+        });
+      });
+    }
+
+    function renderGantt(preserveScroll = false) {
+      const scroller = document.getElementById('ganttScroll');
+      const prevScrollLeft = scroller.scrollLeft;
+      const prevScrollTop = scroller.scrollTop;
+      const prevMinDate = currentTimelineMeta ? currentTimelineMeta.minDate : null;
+
+      const container = document.getElementById('ganttTable');
+      const filtered = getFilteredTasks();
+      const { minDate, totalDays } = getTimelineRange(tasks);
+      const dayWidth = zoomMode === 'day' ? 36 : 22;
+      const timelineWidth = totalDays * dayWidth;
+
+      currentTimelineMeta = { minDate, totalDays, dayWidth };
+
+      // Build day array & month spans
+      const days = [];
+      const months = [];
+      for (let i = 0; i < totalDays; i++) {
+        const d = addDays(minDate, i);
+        const dateStr = formatDate(d);
+        const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+        const isToday = dateStr === TODAY_STR;
+        days.push({ date: d, str: dateStr, dayNum: d.getDate(), dow: getDayOfWeekLabel(d), isWeekend, isToday });
+
+        const monthKey = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`;
+        if (!months.length || months[months.length - 1].label !== monthKey) {
+          months.push({ label: monthKey, count: 1 });
+        } else {
+          months[months.length - 1].count++;
+        }
+      }
+
+      const todayOffset = diffDays(minDate, parseDate(TODAY_STR));
+      const todayX = todayOffset >= 0 && todayOffset < totalDays
+        ? todayOffset * dayWidth + dayWidth / 2
+        : -1;
+
+      // Header HTML
+      let html = `
+        <div class="gantt-header">
+          <div class="gantt-header-left">
+            <span>任務名稱 / 專案分類</span>
+            <span>狀態</span>
+          </div>
+          <div class="gantt-header-right" style="width:${timelineWidth}px;">
+            <div class="month-row">
+              ${months.map(m => `<div class="month-cell" style="width:${m.count * dayWidth}px;">${m.label}</div>`).join('')}
+            </div>
+            <div class="day-row">
+              ${days.map(d => `
+                <div class="day-cell ${d.isWeekend ? 'weekend' : ''} ${d.isToday ? 'today-head' : ''}" style="width:${dayWidth}px;">
+                  <span>${d.dayNum}</span>
+                  ${zoomMode === 'day' ? `<span style="font-size:9px;opacity:0.8">${d.dow}</span>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Group tasks by category
+      const categoryOrder = ['ccb', 'fbs', 'analysis'];
+      let hasAny = false;
+
+      const gridBgHtml = `
+        <div class="grid-bg">
+          ${days.map(d => `<div class="grid-col ${d.isWeekend ? 'weekend' : ''}" style="width:${dayWidth}px;"></div>`).join('')}
+        </div>
+      `;
+
+      categoryOrder.forEach(catId => {
+        const groupTasks = filtered
+          .filter(t => t.category === catId)
+          .sort((a, b) => a.start.localeCompare(b.start));
+
+        if (!groupTasks.length) return;
+        hasAny = true;
+        const cat = CATEGORIES[catId];
+
+        html += `
+          <div class="group-row">
+            <div class="group-left">
+              <span class="group-tag">
+                <span class="dot" style="background:${cat.color}"></span>
+                ${cat.label}
+              </span>
+              <span class="group-count">${groupTasks.length}</span>
+            </div>
+            <div class="group-right" style="width:${timelineWidth}px;">
+              ${todayX >= 0 ? `<div class="today-line" style="left:${todayX}px;"></div>` : ''}
+            </div>
+          </div>
+        `;
+
+        groupTasks.forEach(t => {
+          const startIdx = diffDays(minDate, parseDate(t.start));
+          const endIdx = diffDays(minDate, parseDate(t.end));
+          const duration = Math.max(1, endIdx - startIdx + 1);
+          const leftPx = startIdx * dayWidth;
+          const widthPx = duration * dayWidth;
+          const statusInfo = STATUS_MAP[t.status] || STATUS_MAP.todo;
+
+          let barHtml = '';
+          if (t.status === 'milestone') {
+            const centerPx = leftPx + dayWidth / 2 - 10;
+            barHtml = `
+              <div class="milestone-wrap" style="left:${centerPx}px;" data-task-id="${t.id}" data-drag-type="milestone">
+                <div class="milestone-diamond"></div>
+                <span class="milestone-label">${getShortDate(t.start)} ${escapeHtml(t.name)}</span>
+              </div>
+            `;
+          } else {
+            const showInside = widthPx >= 110;
+            barHtml = `
+              <div class="bar" style="left:${leftPx + 2}px; width:${Math.max(18, widthPx - 4)}px; background:${cat.color};" data-task-id="${t.id}" data-drag-type="bar">
+                <div class="bar-progress" style="width:${Math.min(100, Math.max(0, t.progress || 0))}%;"></div>
+                <div class="bar-handle bar-handle-left" data-handle="left" title="拖拉調整開始日期"></div>
+                <span class="bar-text">${showInside ? `${escapeHtml(t.name)} (${t.progress}%)` : `${t.progress}%`}</span>
+                <div class="bar-handle bar-handle-right" data-handle="right" title="拖拉調整結束日期"></div>
+              </div>
+              ${!showInside ? `<div class="bar-outside-label" data-outside-for="${t.id}" style="left:${leftPx + widthPx + 6}px;">${escapeHtml(t.name)}</div>` : ''}
+            `;
+          }
+
+          html += `
+            <div class="task-row">
+              <div class="task-left" data-task-id="${t.id}">
+                <div class="task-info">
+                  <div class="task-name" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</div>
+                  <div class="task-meta">
+                    <span>${getShortDate(t.start)}${t.start !== t.end ? ' – ' + getShortDate(t.end) : ''}</span>
+                    <span>·</span>
+                    <span>${escapeHtml(t.owner || '未指派')}</span>
+                  </div>
+                </div>
+                <span class="status-pill ${statusInfo.cls}">${statusInfo.label}</span>
+              </div>
+              <div class="task-right" style="width:${timelineWidth}px;">
+                ${gridBgHtml}
+                ${todayX >= 0 ? `<div class="today-line" style="left:${todayX}px;"></div>` : ''}
+                ${barHtml}
+              </div>
+            </div>
+          `;
+        });
+      });
+
+      if (!hasAny) {
+        html += `
+          <div style="padding:48px 24px; text-align:center; color:var(--text-muted); font-size:14px;">
+            找不到符合篩選條件的任務，請調整篩選條件或點擊右上角「+ 新增任務」。
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+
+      if (preserveScroll) {
+        const minShiftDays = prevMinDate ? diffDays(minDate, prevMinDate) : 0;
+        scroller.scrollLeft = Math.max(0, prevScrollLeft + minShiftDays * dayWidth);
+        scroller.scrollTop = prevScrollTop;
+      }
+
+      // Bind interactions
+      container.querySelectorAll('.task-left[data-task-id]').forEach(el => {
+        el.addEventListener('click', () => openModal(el.dataset.taskId));
+      });
+
+      container.querySelectorAll('.bar[data-task-id], .milestone-wrap[data-task-id]').forEach(el => {
+        const id = el.dataset.taskId;
+
+        el.addEventListener('click', () => {
+          if (Date.now() < suppressClickUntil) return;
+          openModal(id);
+        });
+
+        el.addEventListener('mouseenter', e => {
+          if (dragState) return;
+          showTooltip(e, id);
+        });
+        el.addEventListener('mousemove', e => {
+          if (dragState) return;
+          moveTooltip(e);
+        });
+        el.addEventListener('mouseleave', hideTooltip);
+
+        el.addEventListener('mousedown', e => startDrag(e, el, id));
+      });
+    }
+
+    // ===== Mouse Drag & Resize Logic =====
+    const dragBadgeEl = document.getElementById('dragBadge');
+
+    function startDrag(e, el, taskId) {
+      if (e.button !== 0) return; // left mouse button only
+      const task = tasks.find(t => t.id === taskId);
+      if (!task || !currentTimelineMeta) return;
+
+      e.preventDefault();
+      hideTooltip();
+
+      const { minDate, dayWidth } = currentTimelineMeta;
+      const origStartIdx = diffDays(minDate, parseDate(task.start));
+      const origEndIdx = diffDays(minDate, parseDate(task.end));
+
+      let mode = 'move';
+      if (task.status === 'milestone') {
+        mode = 'move-milestone';
+      } else if (e.target.dataset && e.target.dataset.handle === 'left') {
+        mode = 'resize-left';
+      } else if (e.target.dataset && e.target.dataset.handle === 'right') {
+        mode = 'resize-right';
+      }
+
+      const outsideLabel = el.parentElement.querySelector(`[data-outside-for="${taskId}"]`);
+
+      dragState = {
+        taskId,
+        task,
+        el,
+        outsideLabel,
+        mode,
+        startX: e.clientX,
+        minDate,
+        dayWidth,
+        origStartIdx,
+        origEndIdx,
+        curStartIdx: origStartIdx,
+        curEndIdx: origEndIdx,
+        hasMoved: false
+      };
+
+      window.addEventListener('mousemove', onDragMove);
+      window.addEventListener('mouseup', onDragEnd);
+    }
+
+    function onDragMove(e) {
+      if (!dragState) return;
+      const dx = e.clientX - dragState.startX;
+
+      if (!dragState.hasMoved && Math.abs(dx) > 3) {
+        dragState.hasMoved = true;
+        dragState.el.classList.add('dragging');
+        if (dragState.mode === 'resize-left' || dragState.mode === 'resize-right') {
+          document.body.classList.add('is-dragging-resize');
+        } else {
+          document.body.classList.add('is-dragging-move');
+        }
+        dragBadgeEl.classList.add('visible');
+      }
+
+      if (!dragState.hasMoved) return;
+
+      const { mode, origStartIdx, origEndIdx, dayWidth, minDate, el, outsideLabel, task } = dragState;
+      const deltaDays = Math.round(dx / dayWidth);
+
+      let newStartIdx = origStartIdx;
+      let newEndIdx = origEndIdx;
+
+      if (mode === 'move') {
+        newStartIdx = origStartIdx + deltaDays;
+        newEndIdx = origEndIdx + deltaDays;
+      } else if (mode === 'resize-left') {
+        newStartIdx = Math.min(origEndIdx, origStartIdx + deltaDays);
+        newEndIdx = origEndIdx;
+      } else if (mode === 'resize-right') {
+        newStartIdx = origStartIdx;
+        newEndIdx = Math.max(origStartIdx, origEndIdx + deltaDays);
+      } else if (mode === 'move-milestone') {
+        newStartIdx = origStartIdx + deltaDays;
+        newEndIdx = newStartIdx;
+      }
+
+      dragState.curStartIdx = newStartIdx;
+      dragState.curEndIdx = newEndIdx;
+
+      const leftPx = newStartIdx * dayWidth;
+      const duration = Math.max(1, newEndIdx - newStartIdx + 1);
+      const widthPx = duration * dayWidth;
+
+      if (mode === 'move-milestone') {
+        el.style.left = `${leftPx + dayWidth / 2 - 10}px`;
+        const newStartStr = formatDate(addDays(minDate, newStartIdx));
+        const labelSpan = el.querySelector('.milestone-label');
+        if (labelSpan) labelSpan.textContent = `${getShortDate(newStartStr)} ${task.name}`;
+      } else {
+        el.style.left = `${leftPx + 2}px`;
+        el.style.width = `${Math.max(18, widthPx - 4)}px`;
+        const barText = el.querySelector('.bar-text');
+        if (barText) {
+          barText.textContent = widthPx >= 110 ? `${task.name} (${task.progress}%)` : `${task.progress}%`;
+        }
+        if (outsideLabel) {
+          outsideLabel.style.left = `${leftPx + widthPx + 6}px`;
+          outsideLabel.style.display = widthPx >= 110 ? 'none' : 'block';
+        }
+      }
+
+      // Update live floating date badge
+      const previewStart = formatDate(addDays(minDate, newStartIdx));
+      const previewEnd = formatDate(addDays(minDate, newEndIdx));
+      const modeLabel =
+        mode === 'resize-left' ? '調整開始' :
+        mode === 'resize-right' ? '調整結束' :
+        mode === 'move-milestone' ? '移動里程碑' : '平移排程';
+
+      dragBadgeEl.innerHTML = mode === 'move-milestone'
+        ? `<span class="mode-tag">${modeLabel}</span>${previewStart}`
+        : `<span class="mode-tag">${modeLabel}</span>${previewStart} → ${previewEnd}（${duration} 天）`;
+
+      let bx = e.clientX + 14;
+      let by = e.clientY - 38;
+      if (by < 10) by = e.clientY + 18;
+      const rect = dragBadgeEl.getBoundingClientRect();
+      if (bx + rect.width > window.innerWidth - 10) bx = e.clientX - rect.width - 14;
+      dragBadgeEl.style.left = `${bx}px`;
+      dragBadgeEl.style.top = `${by}px`;
+    }
+
+    function onDragEnd() {
+      if (!dragState) return;
+      window.removeEventListener('mousemove', onDragMove);
+      window.removeEventListener('mouseup', onDragEnd);
+
+      const { hasMoved, taskId, task, origStartIdx, origEndIdx, curStartIdx, curEndIdx, minDate, el } = dragState;
+
+      el.classList.remove('dragging');
+      document.body.classList.remove('is-dragging-move', 'is-dragging-resize');
+      dragBadgeEl.classList.remove('visible');
+      dragState = null;
+
+      if (!hasMoved) return;
+
+      suppressClickUntil = Date.now() + 260;
+
+      if (curStartIdx !== origStartIdx || curEndIdx !== origEndIdx) {
+        pushUndoSnapshot();
+        const newStart = formatDate(addDays(minDate, curStartIdx));
+        const newEnd = formatDate(addDays(minDate, curEndIdx));
+        tasks = tasks.map(t => (t.id === taskId ? { ...t, start: newStart, end: newEnd } : t));
+        saveTasks();
+        renderKpis();
+        renderGantt(true);
+
+        const dateDesc = newStart === newEnd
+          ? getShortDate(newStart)
+          : `${getShortDate(newStart)} – ${getShortDate(newEnd)}`;
+        showToast(`已調整「${task.name.slice(0, 14)}${task.name.length > 14 ? '…' : ''}」：${dateDesc}`);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Tooltip
+    const tooltipEl = document.getElementById('tooltip');
+    function showTooltip(e, id) {
+      const t = tasks.find(x => x.id === id);
+      if (!t) return;
+      const days = diffDays(parseDate(t.start), parseDate(t.end)) + 1;
+      const cat = CATEGORIES[t.category];
+      const st = STATUS_MAP[t.status];
+      const tipText = t.status === 'milestone'
+        ? '可左右拖拉移動日期，單擊編輯細節'
+        : '拖拉中央平移日期｜拖拉兩側邊緣伸縮天數｜單擊編輯';
+
+      tooltipEl.innerHTML = `
+        <div class="tooltip-title">${escapeHtml(t.name)}</div>
+        <div class="tooltip-row">專案：${cat.label}</div>
+        <div class="tooltip-row">期間：${t.start} ~ ${t.end}（${days} 天）</div>
+        <div class="tooltip-row">狀態：${st.label} ｜ 進度：${t.progress}%</div>
+        <div class="tooltip-row">對象：${escapeHtml(t.owner || '未指派')}</div>
+        ${t.note ? `<div class="tooltip-note">${escapeHtml(t.note)}</div>` : ''}
+        <div class="tooltip-tip">${tipText}</div>
+      `;
+      tooltipEl.classList.add('visible');
+      moveTooltip(e);
+    }
+
+    function moveTooltip(e) {
+      const pad = 14;
+      let x = e.clientX + pad;
+      let y = e.clientY + pad;
+      const rect = tooltipEl.getBoundingClientRect();
+      if (x + rect.width > window.innerWidth - 10) x = e.clientX - rect.width - pad;
+      if (y + rect.height > window.innerHeight - 10) y = e.clientY - rect.height - pad;
+      tooltipEl.style.left = `${x}px`;
+      tooltipEl.style.top = `${y}px`;
+    }
+
+    function hideTooltip() {
+      tooltipEl.classList.remove('visible');
+    }
+
+    // Modal
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const taskForm = document.getElementById('taskForm');
+
+    function openModal(taskId = null) {
+      hideTooltip();
+      const deleteBtn = document.getElementById('btnDeleteTask');
+      if (taskId) {
+        const t = tasks.find(x => x.id === taskId);
+        if (!t) return;
+        document.getElementById('modalTitle').textContent = '編輯任務';
+        document.getElementById('taskId').value = t.id;
+        document.getElementById('taskName').value = t.name;
+        document.getElementById('taskCategory').value = t.category;
+        document.getElementById('taskStatus').value = t.status;
+        document.getElementById('taskStart').value = t.start;
+        document.getElementById('taskEnd').value = t.end;
+        document.getElementById('taskOwner').value = t.owner || '';
+        document.getElementById('taskProgress').value = t.progress || 0;
+        document.getElementById('taskNote').value = t.note || '';
+        deleteBtn.style.visibility = 'visible';
+      } else {
+        document.getElementById('modalTitle').textContent = '新增任務';
+        document.getElementById('taskId').value = '';
+        document.getElementById('taskName').value = '';
+        document.getElementById('taskCategory').value = activeCategory === 'all' ? 'ccb' : activeCategory;
+        document.getElementById('taskStatus').value = 'todo';
+        document.getElementById('taskStart').value = TODAY_STR;
+        document.getElementById('taskEnd').value = formatDate(addDays(parseDate(TODAY_STR), 5));
+        document.getElementById('taskOwner').value = 'BD';
+        document.getElementById('taskProgress').value = 0;
+        document.getElementById('taskNote').value = '';
+        deleteBtn.style.visibility = 'hidden';
+      }
+      modalBackdrop.classList.add('open');
+    }
+
+    function closeModal() {
+      modalBackdrop.classList.remove('open');
+    }
+
+    document.getElementById('taskStatus').addEventListener('change', e => {
+      if (e.target.value === 'milestone') {
+        document.getElementById('taskEnd').value = document.getElementById('taskStart').value;
+      } else if (e.target.value === 'done') {
+        document.getElementById('taskProgress').value = 100;
+      }
+    });
+
+    taskForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('taskId').value;
+      const start = document.getElementById('taskStart').value;
+      let end = document.getElementById('taskEnd').value;
+      const status = document.getElementById('taskStatus').value;
+
+      if (status === 'milestone') {
+        end = start;
+      } else if (end < start) {
+        showToast('結束日期不可早於開始日期');
+        return;
+      }
+
+      pushUndoSnapshot();
+
+      const payload = {
+        id: id || 't_' + Date.now(),
+        name: document.getElementById('taskName').value.trim(),
+        category: document.getElementById('taskCategory').value,
+        status,
+        start,
+        end,
+        owner: document.getElementById('taskOwner').value.trim(),
+        progress: Number(document.getElementById('taskProgress').value) || 0,
+        note: document.getElementById('taskNote').value.trim()
+      };
+
+      if (id) {
+        tasks = tasks.map(t => (t.id === id ? payload : t));
+        showToast('已更新任務排程');
+      } else {
+        tasks.push(payload);
+        showToast('已新增任務');
+      }
+
+      saveTasks();
+      renderKpis();
+      renderGantt(true);
+      closeModal();
+    });
+
+    document.getElementById('btnDeleteTask').addEventListener('click', () => {
+      const id = document.getElementById('taskId').value;
+      if (!id) return;
+      if (confirm('確定要刪除此任務嗎？')) {
+        pushUndoSnapshot();
+        tasks = tasks.filter(t => t.id !== id);
+        saveTasks();
+        renderKpis();
+        renderGantt(true);
+        closeModal();
+        showToast('已刪除任務');
+      }
+    });
+
+    document.getElementById('btnAddTask').addEventListener('click', () => openModal(null));
+    document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+    document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+    modalBackdrop.addEventListener('click', e => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+
+    // Undo button & keyboard shortcut
+    document.getElementById('btnUndo').addEventListener('click', performUndo);
+    window.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !modalBackdrop.classList.contains('open')) {
+        if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        e.preventDefault();
+        performUndo();
+      }
+    });
+
+    // Filters & Zoom
+    document.getElementById('statusFilter').addEventListener('change', e => {
+      activeStatus = e.target.value;
+      renderGantt(true);
+    });
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      searchQuery = e.target.value;
+      renderGantt(true);
+    });
+
+    document.querySelectorAll('#zoomControl button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#zoomControl button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        zoomMode = btn.dataset.zoom;
+        renderGantt(false);
+        scrollToToday();
+      });
+    });
+
+    document.getElementById('btnToday').addEventListener('click', scrollToToday);
+
+    function scrollToToday() {
+      const { minDate } = getTimelineRange(tasks);
+      const dayWidth = zoomMode === 'day' ? 36 : 22;
+      const offset = diffDays(minDate, parseDate(TODAY_STR));
+      const scroller = document.getElementById('ganttScroll');
+      scroller.scrollTo({ left: Math.max(0, offset * dayWidth - 180), behavior: 'smooth' });
+    }
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      if (confirm('要還原為預設工作排程嗎？（將會清除目前的自訂修改）')) {
+        pushUndoSnapshot();
+        tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+        saveTasks();
+        activeCategory = 'all';
+        activeStatus = 'all';
+        searchQuery = '';
+        document.getElementById('statusFilter').value = 'all';
+        document.getElementById('searchInput').value = '';
+        renderCategoryFilters();
+        renderKpis();
+        renderGantt(false);
+        scrollToToday();
+        showToast('已還原預設排程');
+      }
+    });
+
+    // Export / Import JSON
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(tasks, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `work_gantt_backup_${TODAY_STR}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出 JSON 備份檔');
+    });
+
+    document.getElementById('btnImportJson').addEventListener('click', () => {
+      document.getElementById('jsonFileInput').click();
+    });
+
+    document.getElementById('jsonFileInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed)) throw new Error('Invalid');
+          pushUndoSnapshot();
+          tasks = parsed;
+          saveTasks();
+          renderKpis();
+          renderGantt(false);
+          showToast('已成功匯入排程資料');
+        } catch {
+          showToast('JSON 檔案格式不正確');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Export high-res PNG directly via native HTML5 Canvas
+    document.getElementById('btnExportPng').addEventListener('click', () => {
+      const filtered = getFilteredTasks();
+      if (!filtered.length) {
+        showToast('目前沒有可匯出的任務');
+        return;
+      }
+
+      const { minDate, totalDays } = getTimelineRange(tasks);
+      const dayW = 28;
+      const leftW = 320;
+      const headerH = 68;
+      const titleH = 56;
+      const groupH = 34;
+      const rowH = 42;
+      const footerH = 40;
+      const pad = 20;
+
+      const categoryOrder = ['ccb', 'fbs', 'analysis'];
+      const rows = [];
+      categoryOrder.forEach(catId => {
+        const list = filtered.filter(t => t.category === catId).sort((a, b) => a.start.localeCompare(b.start));
+        if (!list.length) return;
+        rows.push({ type: 'group', cat: CATEGORIES[catId], count: list.length });
+        list.forEach(t => rows.push({ type: 'task', task: t, cat: CATEGORIES[catId] }));
+      });
+
+      const bodyH = rows.reduce((acc, r) => acc + (r.type === 'group' ? groupH : rowH), 0);
+      const totalW = pad * 2 + leftW + totalDays * dayW;
+      const totalH = pad * 2 + titleH + headerH + bodyH + footerH;
+
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = totalW * scale;
+      canvas.height = totalH * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, totalW, totalH);
+
+      ctx.fillStyle = '#111827';
+      ctx.font = 'bold 20px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.fillText('專案排程甘特圖（2026/12 – 2027/01）', pad, pad + 26);
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.fillText(`匯出基準日：${TODAY_STR} ｜ CCB 蝦幣回饋調整・FBS 好友推薦獎勵・商業分析與 AI 工作流`, pad, pad + 46);
+
+      const chartX = pad;
+      const chartY = pad + titleH;
+      const gridX = chartX + leftW;
+      const gridW = totalDays * dayW;
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(chartX, chartY, leftW + gridW, headerH);
+      ctx.strokeStyle = '#d1d5db';
+      ctx.strokeRect(chartX, chartY, leftW + gridW, headerH + bodyH);
+
+      ctx.fillStyle = '#4b5563';
+      ctx.font = 'bold 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.fillText('任務名稱 / 專案分類', chartX + 14, chartY + 42);
+
+      let monthSpans = [];
+      for (let i = 0; i < totalDays; i++) {
+        const d = addDays(minDate, i);
+        const label = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`;
+        if (!monthSpans.length || monthSpans[monthSpans.length - 1].label !== label) {
+          monthSpans.push({ label, start: i, count: 1 });
+        } else {
+          monthSpans[monthSpans.length - 1].count++;
+        }
+      }
+
+      monthSpans.forEach(m => {
+        const x = gridX + m.start * dayW;
+        const w = m.count * dayW;
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(x, chartY, w, 30);
+        ctx.strokeStyle = '#d1d5db';
+        ctx.strokeRect(x, chartY, w, 30);
+        ctx.fillStyle = '#1f2937';
+        ctx.font = 'bold 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.fillText(m.label, x + 8, chartY + 19);
+      });
+
+      for (let i = 0; i < totalDays; i++) {
+        const d = addDays(minDate, i);
+        const x = gridX + i * dayW;
+        const isWknd = d.getDay() === 0 || d.getDay() === 6;
+        const isToday = formatDate(d) === TODAY_STR;
+        if (isToday) {
+          ctx.fillStyle = '#fef2f2';
+          ctx.fillRect(x, chartY + 30, dayW, headerH - 30);
+        } else if (isWknd) {
+          ctx.fillStyle = '#f1f5f9';
+          ctx.fillRect(x, chartY + 30, dayW, headerH - 30);
+        }
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.beginPath();
+        ctx.moveTo(x, chartY + 30);
+        ctx.lineTo(x, chartY + headerH + bodyH);
+        ctx.stroke();
+
+        ctx.fillStyle = isToday ? '#ef4444' : (isWknd ? '#94a3b8' : '#4b5563');
+        ctx.font = `${isToday ? 'bold ' : ''}11px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(d.getDate()), x + dayW / 2, chartY + 48);
+        ctx.font = '9px "PingFang TC", sans-serif';
+        ctx.fillText(getDayOfWeekLabel(d), x + dayW / 2, chartY + 61);
+      }
+      ctx.textAlign = 'left';
+
+      let curY = chartY + headerH;
+      rows.forEach(r => {
+        if (r.type === 'group') {
+          ctx.fillStyle = '#f9fafb';
+          ctx.fillRect(chartX + 1, curY, leftW + gridW - 2, groupH);
+          ctx.fillStyle = r.cat.color;
+          ctx.beginPath();
+          ctx.arc(chartX + 18, curY + groupH / 2, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#111827';
+          ctx.font = 'bold 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+          ctx.fillText(`${r.cat.label} (${r.count})`, chartX + 30, curY + 21);
+          ctx.strokeStyle = '#e5e7eb';
+          ctx.beginPath();
+          ctx.moveTo(chartX, curY + groupH);
+          ctx.lineTo(chartX + leftW + gridW, curY + groupH);
+          ctx.stroke();
+          curY += groupH;
+        } else {
+          const t = r.task;
+          for (let i = 0; i < totalDays; i++) {
+            const d = addDays(minDate, i);
+            if (d.getDay() === 0 || d.getDay() === 6) {
+              ctx.fillStyle = 'rgba(241, 245, 249, 0.55)';
+              ctx.fillRect(gridX + i * dayW, curY, dayW, rowH);
+            }
+          }
+          ctx.fillStyle = '#1f2937';
+          ctx.font = '600 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+          const shortName = t.name.length > 20 ? t.name.slice(0, 20) + '…' : t.name;
+          ctx.fillText(shortName, chartX + 14, curY + 18);
+          ctx.fillStyle = '#6b7280';
+          ctx.font = '10.5px sans-serif';
+          ctx.fillText(`${getShortDate(t.start)}${t.start !== t.end ? ' – ' + getShortDate(t.end) : ''} · ${t.owner || ''}`, chartX + 14, curY + 34);
+
+          const sIdx = diffDays(minDate, parseDate(t.start));
+          const eIdx = diffDays(minDate, parseDate(t.end));
+          const dur = Math.max(1, eIdx - sIdx + 1);
+          const bx = gridX + sIdx * dayW + 2;
+          const bw = Math.max(16, dur * dayW - 4);
+
+          if (t.status === 'milestone') {
+            const cx = gridX + sIdx * dayW + dayW / 2;
+            const cy = curY + rowH / 2;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(-7, -7, 14, 14);
+            ctx.restore();
+            ctx.fillStyle = '#92400e';
+            ctx.font = 'bold 11px "PingFang TC", sans-serif';
+            ctx.fillText(`${getShortDate(t.start)} ${t.name}`, cx + 14, cy + 4);
+          } else {
+            roundRect(ctx, bx, curY + 8, bw, rowH - 16, 6);
+            ctx.fillStyle = r.cat.color;
+            ctx.fill();
+
+            if (t.progress > 0) {
+              ctx.save();
+              roundRect(ctx, bx, curY + 8, bw, rowH - 16, 6);
+              ctx.clip();
+              ctx.fillStyle = 'rgba(0,0,0,0.18)';
+              ctx.fillRect(bx, curY + 8, bw * (t.progress / 100), rowH - 16);
+              ctx.restore();
+            }
+
+            if (bw >= 90) {
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '600 11px "PingFang TC", sans-serif';
+              ctx.fillText(`${t.progress}%`, bx + 8, curY + 25);
+            }
+          }
+
+          ctx.strokeStyle = '#f1f5f9';
+          ctx.beginPath();
+          ctx.moveTo(chartX, curY + rowH);
+          ctx.lineTo(chartX + leftW + gridW, curY + rowH);
+          ctx.stroke();
+          curY += rowH;
+        }
+      });
+
+      ctx.strokeStyle = '#d1d5db';
+      ctx.beginPath();
+      ctx.moveTo(gridX, chartY);
+      ctx.lineTo(gridX, chartY + headerH + bodyH);
+      ctx.stroke();
+
+      const todayIdx = diffDays(minDate, parseDate(TODAY_STR));
+      if (todayIdx >= 0 && todayIdx < totalDays) {
+        const tx = gridX + todayIdx * dayW + dayW / 2;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tx, chartY + headerH);
+        ctx.lineTo(tx, chartY + headerH + bodyH);
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+
+      const fy = chartY + headerH + bodyH + 24;
+      const legends = [
+        { color: '#ee4d2d', text: 'CCB 蝦幣回饋調整' },
+        { color: '#2563eb', text: 'FBS / 隔日到好友推薦' },
+        { color: '#0d9488', text: '商業分析與 AI 工作流' },
+        { color: '#d97706', text: '關鍵里程碑' },
+        { color: '#ef4444', text: `今日基準線 (${TODAY_STR})` }
+      ];
+      let lx = chartX;
+      ctx.font = '12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      legends.forEach(item => {
+        ctx.fillStyle = item.color;
+        ctx.fillRect(lx, fy - 9, 10, 10);
+        ctx.fillStyle = '#4b5563';
+        ctx.fillText(item.text, lx + 15, fy);
+        lx += ctx.measureText(item.text).width + 38;
+      });
+
+      const link = document.createElement('a');
+      link.download = `work_gantt_chart_${TODAY_STR}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('已匯出高解析 PNG 甘特圖');
+    });
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    // Toast
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    // Init
+    renderCategoryFilters();
+    renderKpis();
+    renderGantt(false);
+    setTimeout(scrollToToday, 50);
+  </script>
+</body>
+</html>
